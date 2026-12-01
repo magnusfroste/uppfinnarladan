@@ -45,7 +45,7 @@ body {
   grid-template-areas: "namn steg knappar";
   align-items: center;
   gap: 10px;
-  padding: 2px 2px 0;
+  padding: 2px 2px 0 78px; /* Kottens horn: 80 x 80 px uppe till vanster ska vara tomt */
 }
 
 .namn {
