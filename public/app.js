@@ -626,7 +626,18 @@
 
   /* ---------- skolappar ------------------------------------------------- */
   // Anonyma räkningar till skolappar.org (kotten.js i index.html); appen fungerar utan.
+  // Startskärmen ligger över spelet tills barnet trycker Spela: det som rapporteras
+  // innan dess (första banans round_start och level) skickas först då.
+  let väntar = document.getElementById("startskarm") ? [] : null;
+  if (väntar) {
+    document.addEventListener("startskarm:spela", () => {
+      const kö = väntar;
+      väntar = null;
+      kö.forEach(([namn, värde]) => rapport(namn, värde));
+    }, { once: true });
+  }
   function rapport(namn, värde) {
+    if (väntar) return void väntar.push([namn, värde]);
     window.skolappar?.event(namn, värde);
   }
 
