@@ -747,7 +747,7 @@
       S.klarTid = performance.now();
       S.byggda.push(blir);
       LJUD.klar();
-      rapport("round_done");
+      rapport("round_done", 100);
       setTimeout(() => säg(GÖR[blir] || "Klart!"), 700);
       ritaHUD();
     }
