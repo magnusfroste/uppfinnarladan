@@ -161,11 +161,14 @@
       c.fillStyle = "#efe6d7";
       cirkel(c, 0, 0, r * 0.34);
       c.fill();
+      // curly wisps: wool, not a face
       c.strokeStyle = "#c3b39c";
-      c.lineWidth = r * 0.06;
-      c.beginPath();
-      c.arc(0, 0, r * 0.2, 0.4, 2.6);
-      c.stroke();
+      c.lineWidth = r * 0.05;
+      [[-0.45, 0.02], [0.4, 0.1], [0.02, -0.42], [0.05, 0.4]].forEach(([x, y]) => {
+        c.beginPath();
+        c.arc(x * r, y * r, r * 0.12, 0, 4.8);
+        c.stroke();
+      });
     },
     kudde(c, r) {
       c.fillStyle = "#c96f8f";
@@ -247,11 +250,15 @@
       c.fillStyle = "#8b949e";
       rr(c, -r * 0.9, -r * 0.13, r * 1.8, r * 0.26, r * 0.13);
       c.fill();
-      c.fillStyle = "#3d4650";
-      cirkel(c, -r * 0.78, 0, r * 0.3);
-      c.fill();
-      cirkel(c, r * 0.78, 0, r * 0.3);
-      c.fill();
+      // two wheels on the rod, seen from the front: tyre and hub
+      [-1, 1].forEach((sida) => {
+        c.fillStyle = "#3d4650";
+        rr(c, sida * r * 0.78 - r * 0.15, -r * 0.48, r * 0.3, r * 0.96, r * 0.12);
+        c.fill();
+        c.fillStyle = "#b6c0c8";
+        rr(c, sida * r * 0.78 - r * 0.06, -r * 0.18, r * 0.12, r * 0.36, r * 0.05);
+        c.fill();
+      });
     },
     sparkcykel(c, r) {
       c.fillStyle = "#4a7d9f";
@@ -441,24 +448,29 @@
       linje(c, r * 0.38, r * 0.18, r * 0.38, r * 0.72, r * 0.09, "#6b757e");
     },
     vinge(c, r) {
+      // one wing folded from paper: a rounded top edge and three feathers at the bottom
+      const vingform = () => {
+        c.beginPath();
+        c.moveTo(-r * 0.8, -r * 0.1);
+        c.quadraticCurveTo(-r * 0.3, -r * 0.85, r * 0.8, -r * 0.55);
+        c.quadraticCurveTo(r * 0.7, r * 0.0, r * 0.45, r * 0.25);
+        c.quadraticCurveTo(r * 0.3, r * 0.5, r * 0.1, r * 0.3);
+        c.quadraticCurveTo(-r * 0.05, r * 0.55, -r * 0.25, r * 0.3);
+        c.quadraticCurveTo(-r * 0.45, r * 0.5, -r * 0.6, r * 0.2);
+        c.closePath();
+      };
       c.fillStyle = "#eef3f8";
-      c.beginPath();
-      c.moveTo(0, -r * 0.1);
-      c.quadraticCurveTo(-r * 0.95, -r * 0.85, -r * 0.2, -r * 0.15);
-      c.closePath();
-      c.fill();
-      c.beginPath();
-      c.moveTo(0, -r * 0.1);
-      c.quadraticCurveTo(r * 0.95, -r * 0.85, r * 0.2, -r * 0.15);
-      c.closePath();
+      vingform();
       c.fill();
       c.strokeStyle = "#8fa9c4";
       c.lineWidth = r * 0.07;
+      c.lineJoin = "round";
+      vingform();
+      c.stroke();
+      c.lineWidth = r * 0.05;
       c.beginPath();
-      c.moveTo(0, -r * 0.1);
-      c.quadraticCurveTo(-r * 0.95, -r * 0.85, -r * 0.2, -r * 0.15);
-      c.moveTo(0, -r * 0.1);
-      c.quadraticCurveTo(r * 0.95, -r * 0.85, r * 0.2, -r * 0.15);
+      c.moveTo(r * 0.1, r * 0.3); c.lineTo(r * 0.25, -r * 0.2);
+      c.moveTo(-r * 0.25, r * 0.3); c.lineTo(-r * 0.15, -r * 0.2);
       c.stroke();
     },
     snurra(c, r) {
@@ -491,8 +503,9 @@
       c.lineTo(0, r * 0.9);
       c.closePath();
       c.fill();
-      c.fillStyle = "#b6c0c8";
-      cirkel(c, 0, -r * 0.82, r * 0.3);
+      // a nail has a flat, wide head
+      c.fillStyle = "#6f7882";
+      rr(c, -r * 0.3, -r * 0.94, r * 0.6, r * 0.14, r * 0.05);
       c.fill();
       c.restore();
     },
