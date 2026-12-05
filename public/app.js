@@ -627,8 +627,11 @@
   /* Allt tal är inspelat (röst omni) och ligger i ljud/. Text som bara finns
      när appen körs läses av tjänsten. Saknas ljudet: texten syns, inget tal. */
   const ETT_ORD = { papper: 1, tyg: 1, segel: 1, hjul: 1, batteri: 1, fönster: 1 };
+  const UTAN_ORD = { ull: 1, metall: 1, medar: 1 }; // ull, metall, medar – inget en/ett
   function obest(nyckel) {
-    return (ETT_ORD[nyckel] ? "Ett " : "En ") + DELAR[nyckel].namn + "!";
+    const namn = DELAR[nyckel].namn;
+    if (UTAN_ORD[nyckel]) return namn[0].toUpperCase() + namn.slice(1) + "!";
+    return (ETT_ORD[nyckel] ? "Ett " : "En ") + namn + "!";
   }
 
   function säg(text) {
@@ -666,6 +669,7 @@
     drag: null,
     hintPar: null,
     hintTid: 0,
+    senast: 0, // när barnet senast kom framåt – för hjälpen som kommer av sig själv
     pop: 0,
     klarTid: 0,
   };
@@ -710,6 +714,7 @@
     S.hintPar = null;
     S.pop = 0;
     S.klarTid = 0;
+    S.senast = performance.now();
     const platser = fördela(n.delar.length);
     n.delar.forEach((slag, i) => {
       const p = platser[i];
@@ -764,8 +769,15 @@
     ny.skala = 0;
     S.delar.push(ny);
     S.pop = 1;
+    S.missar = 0;
+    S.hintPar = null;
+    S.senast = performance.now();
     LJUD.smält();
     säg(obest(blir));
+    if (blir !== S.mål && stegTill(S.mål, S.delar.map((d) => d.slag)) === Infinity) {
+      // Ett sidospår tog en del som målet behöver – lådan ger nya, ingen fastnar.
+      setTimeout(fyllPå, 900);
+    }
     if (blir === S.mål) {
       S.lage = "klart";
       S.klarTid = performance.now();
@@ -785,23 +797,72 @@
     [a, b].forEach((d) => {
       d.skak = 0.4;
     });
-    if (S.missar % 3 === 0) visaLedtråd();
+    if (S.missar % 2 === 0) visaLedtråd();
+    else säg("De passar inte ihop. Prova något annat!");
   }
 
   function visaLedtråd() {
-    // Efter tre missar pulserar ett par som faktiskt passar.
+    // Ett par som för närmare målet pulserar, och lådan säger det.
+    if (S.lage !== "spel") return;
     const par = hittaPar();
+    if (!par) return;
     S.hintPar = par;
-    S.hintTid = performance.now() + 2600;
+    S.hintTid = performance.now() + 4000;
+    S.senast = performance.now();
+    säg("Prova de här två!");
   }
 
+  // Det par som ger kortast väg till målet – aldrig ett sidospår.
   function hittaPar() {
+    let bäst = null;
+    let bästN = Infinity;
     for (let i = 0; i < S.delar.length; i++) {
       for (let j = i + 1; j < S.delar.length; j++) {
-        if (RECEPT[nyckel(S.delar[i].slag, S.delar[j].slag)]) return [S.delar[i], S.delar[j]];
+        const blir = RECEPT[nyckel(S.delar[i].slag, S.delar[j].slag)];
+        if (!blir) continue;
+        const kvar = S.delar.filter((_, k) => k !== i && k !== j).map((d) => d.slag).concat([blir]);
+        const n = stegTill(S.mål, kvar);
+        if (n < bästN) {
+          bästN = n;
+          bäst = [S.delar[i], S.delar[j]];
+        }
       }
     }
-    return null;
+    return bäst;
+  }
+
+  // Lägger tillbaka de delar från nivåns början som har gått åt till annat.
+  function fyllPå() {
+    if (S.lage !== "spel") return;
+    const n = NIVÅER[S.niva];
+    const har = {};
+    S.delar.forEach((d) => { har[d.slag] = (har[d.slag] || 0) + 1; });
+    const behövs = {};
+    n.delar.forEach((slag) => { behövs[slag] = (behövs[slag] || 0) + 1; });
+    const nya = [];
+    Object.keys(behövs).forEach((slag) => {
+      for (let i = har[slag] || 0; i < behövs[slag]; i++) nya.push(slag);
+    });
+    if (!nya.length) return;
+    const fria = fördela(S.delar.length + nya.length).slice(S.delar.length);
+    nya.forEach((slag, i) => {
+      const d = nyDel(slag, fria[i].x, fria[i].y);
+      d.fördröj = i * 80;
+      S.delar.push(d);
+    });
+    ordnaOm();
+    S.senast = performance.now();
+    säg("Lådan ger dig fler delar!");
+    ritaHUD();
+  }
+
+  // Alla delar får en egen plats igen (efter påfyllning ligger de annars på varandra).
+  function ordnaOm() {
+    const platser = fördela(S.delar.length);
+    S.delar.forEach((d, i) => {
+      d.nx = platser[i].x;
+      d.ny = platser[i].y;
+    });
   }
 
   /* ---------- träffytor -------------------------------------------------- */
@@ -824,6 +885,22 @@
       const p = pos(d);
       const avst = Math.hypot(p.x - x, p.y - y);
       if (avst < r * 1.15 && avst < bästD) {
+        bäst = d;
+        bästD = avst;
+      }
+    });
+    return bäst;
+  }
+
+  // Vid släpp räcker det att komma nära: små fingrar träffar inte mitten.
+  function närmastAnnan(x, y, utom) {
+    let bäst = null;
+    let bästD = 1e9;
+    S.delar.forEach((d) => {
+      if (d === utom) return;
+      const p = pos(d);
+      const avst = Math.hypot(p.x - x, p.y - y);
+      if (avst < r * 1.7 && avst < bästD) {
         bäst = d;
         bästD = avst;
       }
@@ -863,7 +940,7 @@
     tryck = null;
     S.drag = null;
     const p = lokal(e);
-    const över = vid(p.x, p.y);
+    const över = t.rört ? närmastAnnan(p.x, p.y, t.del) : vid(p.x, p.y);
 
     if (t.rört && över && över !== t.del) {
       if (!smält(t.del, över)) felFörsök(t.del, över);
@@ -897,6 +974,7 @@
     requestAnimationFrame(tick);
     const dt = Math.min(0.05, (nu - (förra || nu)) / 1000);
     förra = nu;
+    if (S.lage === "spel" && !tryck && nu - S.senast > 15000) visaLedtråd();
     rita(nu, dt);
   }
 
@@ -1199,6 +1277,12 @@
   // Hur många smältningar som återstår: bred sökning över alla högar man kan
   // göra av delarna, så prickarna alltid stämmer med minsta antal steg.
   function kvarvarandeSteg(mål, slag) {
+    const n = stegTill(mål, slag);
+    return n === Infinity ? 1 : Math.max(1, n);
+  }
+
+  // Minsta antal smältningar till målet, Infinity när delarna inte räcker.
+  function stegTill(mål, slag) {
     const memo = new Map();
     function sök(hög) {
       const nyckel = hög.slice().sort().join(",");
@@ -1221,8 +1305,15 @@
       memo.set(nyckel, bäst);
       return bäst;
     }
-    const n = sök(slag.slice());
-    return n === Infinity ? 1 : Math.max(1, n);
+    return sök(slag.slice());
+  }
+
+  const hjälp = document.querySelector("[data-hjalp]");
+  if (hjälp) {
+    hjälp.addEventListener("click", () => {
+      rapport("hint");
+      visaLedtråd();
+    });
   }
 
   if (el.nasta) {
@@ -1260,5 +1351,5 @@
   requestAnimationFrame(tick);
 
   // för tester och föräldrar som vill felsöka
-  window.__lada = { S, NIVÅER, RECEPT, DELAR, startaNiva, smält, kvarvarandeSteg };
+  window.__lada = { S, NIVÅER, RECEPT, DELAR, startaNiva, smält, kvarvarandeSteg, stegTill, hittaPar, fyllPå };
 })();
