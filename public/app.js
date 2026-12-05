@@ -867,7 +867,8 @@
 
   /* ---------- träffytor -------------------------------------------------- */
   function fonster() {
-    return { x0: w * 0.08, x1: w * 0.92, y0: h * 0.14, y1: h * 0.9 };
+    const k = målKort();
+    return { x0: w * 0.08, x1: w * 0.92, y0: Math.max(h * 0.14, k.cy + k.rad * 1.75), y1: h * 0.9 };
   }
 
   function pos(d) {
@@ -920,7 +921,11 @@
     e.preventDefault();
     const p = lokal(e);
     const d = vid(p.x, p.y);
-    if (!d) return;
+    if (!d) {
+      const k = målKort();
+      if (Math.abs(p.x - k.cx) < k.rad * 1.3 && Math.abs(p.y - k.cy) < k.rad * 1.1) säg("Bygg en " + DELAR[S.mål].namn + "!");
+      return;
+    }
     if (duk.setPointerCapture) duk.setPointerCapture(e.pointerId);
     tryck = { id: e.pointerId, del: d, x0: p.x, y0: p.y, tid: performance.now(), rört: false };
     S.drag = { del: d, x: p.x, y: p.y };
@@ -1088,11 +1093,15 @@
     ctx.restore();
   }
 
+  function målKort() {
+    const rad = r * 1.0;
+    return { cx: w / 2, cy: Math.max(rad * 1.2, h * 0.11), rad };
+  }
+
   function tecknaMål() {
-    // Målet som ett litet kort längst upp: en siluett, inget namn.
-    const cx = w / 2;
-    const cy = Math.max(r * 0.95, h * 0.085);
-    const rad = r * 0.62;
+    // Målet som ett kort längst upp, stort nog att se vad man ska bygga; inget namn.
+    // Ett tryck på kortet säger målet igen.
+    const { cx, cy, rad } = målKort();
     const bw = rad * 2.5;
     const bh = rad * 2.15;
     ctx.save();
@@ -1106,8 +1115,8 @@
     ctx.setLineDash([]);
     ctx.save();
     ctx.translate(cx, cy);
-    ctx.globalAlpha = 0.55;
-    if (RITA[S.mål]) RITA[S.mål](ctx, rad * 0.72);
+    ctx.globalAlpha = 0.9;
+    if (RITA[S.mål]) RITA[S.mål](ctx, rad * 0.78);
     ctx.restore();
     ctx.restore();
   }
